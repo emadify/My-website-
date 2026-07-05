@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>بصرة</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap');
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --card: #1a1a24;
+    --border: #2a2a3a;
+    --accent: #c9a84c;
+    --accent2: #e8c97a;
+    --text: #f0ead6;
+    --muted: #7a7a9a;
+    --red: #e05555;
+    --green: #4caf7a;
+    --star: #f5c842;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  body {
+    font-family: 'Tajawal', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-image: radial-gradient(ellipse at 20% 0%, rgba(201,168,76,0.07) 0%, transparent 60%),
+                      radial-gradient(ellipse at 80% 100%, rgba(76,111,175,0.06) 0%, transparent 60%);
+  }
+
+  .header { text-align:center; padding:8px 16px 4px; border-bottom:1px solid var(--border); background:linear-gradient(180deg,rgba(201,168,76,0.06) 0%,transparent 100%); flex-shrink:0; }
+  .header h1 { font-size:22px; font-weight:900; letter-spacing:2px; color:var(--accent2); text-shadow:0 0 20px rgba(201,168,76,0.4); }
+  .header .subtitle { font-size:10px; color:var(--muted); letter-spacing:1px; }
+
+  .scoreboard { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:6px 10px; flex-shrink:0; }
+  .team-score-card {
+    background:var(--card); border:1.5px solid var(--border); border-radius:10px;
+    padding:5px 8px; text-align:center; position:relative; overflow:hidden;
+    transition:border-color 0.2s, box-shadow 0.2s;
+  }
+  .team-score-card.active-team { border-color:var(--accent); box-shadow:0 0 12px rgba(201,168,76,0.25); }
+  .team-score-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:var(--accent); opacity:0.4; }
+  .team-name { font-size:10px; color:var(--muted); font-weight:500; }
+  .team-total { font-size:26px; font-weight:900; color:var(--accent2); line-height:1; margin:2px 0; }
+  .team-stars { font-size:13px; letter-spacing:1px; min-height:16px; }
+
+  .table-wrap { flex:1; overflow-y:auto; padding:0 10px 6px; -webkit-overflow-scrolling:touch; min-height:0; }
+  .game-table { width:100%; border-collapse:collapse; table-layout:fixed; }
+  .game-table thead th {
+    background:var(--surface); color:var(--accent); font-size:12px; font-weight:700;
+    padding:6px 4px; text-align:center; border-bottom:1px solid var(--border);
+    position:sticky; top:0; z-index:2;
+  }
+  .game-table thead th:first-child { width:24px; color:var(--muted); font-size:10px; }
+  .game-table tbody td {
+    padding:4px 3px; text-align:center; font-size:13px; font-weight:600;
+    border-bottom:1px solid rgba(42,42,58,0.5); color:var(--text); vertical-align:middle;
+  }
+  .game-table tbody td:first-child { font-size:10px; color:var(--muted); font-weight:400; }
+
+  .cell-inner { display:flex; flex-direction:column; align-items:center; gap:1px; }
+  .cell-total { font-size:15px; font-weight:800; color:var(--accent2); }
+  .cell-detail { font-size:10px; color:var(--muted); font-weight:400; direction:ltr; line-height:1.3; }
+  .cell-star-disp { color:var(--star); font-size:15px; }
+  .cell-zeroed { color:var(--red); font-size:8px; }
+
+  /* superscript in cell detail */
+  .csup { display:inline-block; position:relative; }
+  .csup sup { font-size:8px; position:absolute; top:-3px; right:-5px; color:var(--accent); font-weight:900; }
+
+  /* divider row */
+  .divider-tr td { padding:0!important; height:4px!important; border:none!important; background:transparent; }
+  .divider-tr .div-span { position:relative; }
+  .divider-tr .div-span::after {
+    content:''; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:70%; height:2px; background:rgba(255,255,255,0.8); border-radius:2px;
+  }
+
+  .input-panel { background:var(--surface); border-top:1px solid var(--border); padding:7px 10px 5px; flex-shrink:0; }
+
+  .team-selector { display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-bottom:6px; }
+  .team-btn {
+    padding:6px; border-radius:8px; border:1.5px solid var(--border);
+    background:var(--card); color:var(--muted); font-family:'Tajawal',sans-serif;
+    font-size:12px; font-weight:700; cursor:pointer; transition:all 0.15s;
+  }
+  .team-btn.active { border-color:var(--accent); color:var(--accent2); background:rgba(201,168,76,0.1); box-shadow:0 0 8px rgba(201,168,76,0.15); }
+
+  .value-display {
+    background:var(--card); border:1px solid var(--border); border-radius:8px;
+    padding:4px 10px; display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:6px; min-height:36px;
+  }
+  .value-display .lbl { font-size:10px; color:var(--muted); white-space:nowrap; }
+  .chips-area { display:flex; flex-wrap:wrap; gap:3px; justify-content:center; flex:1; padding:0 5px; }
+  .chip { background:rgba(201,168,76,0.15); border:1px solid rgba(201,168,76,0.3); color:var(--accent2); border-radius:5px; padding:1px 6px; font-size:12px; font-weight:700; position:relative; }
+  .chip sup { font-size:8px; position:absolute; top:-3px; right:-4px; color:var(--accent); font-weight:900; }
+  .chip.s-chip { background:rgba(245,200,66,0.1); border-color:rgba(245,200,66,0.3); color:var(--star); }
+  .chip.k-chip { background:rgba(85,153,255,0.1); border-color:rgba(85,153,255,0.3); color:#88bbff; }
+  .val-sum { font-size:17px; font-weight:900; color:var(--accent2); min-width:34px; text-align:left; white-space:nowrap; }
+
+  .btn-grid6 { display:grid; grid-template-columns:repeat(6,1fr); gap:4px; margin-bottom:4px; }
+  .btn-grid5 { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; margin-bottom:4px; }
+  .btn-grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin-bottom:4px; }
+
+  .btn {
+    padding:7px 2px; border-radius:7px; border:1px solid var(--border); background:var(--card);
+    color:var(--text); font-family:'Tajawal',sans-serif; font-size:14px; font-weight:700;
+    cursor:pointer; transition:all 0.1s; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; line-height:1.1; user-select:none;
+  }
+  .btn:active { transform:scale(0.91); }
+  .btn .sub { font-size:8px; color:var(--muted); font-weight:400; margin-top:1px; }
+  .btn.gold { border-color:var(--accent); color:var(--accent2); background:rgba(201,168,76,0.08); }
+  .btn.star-btn { border-color:var(--star); color:var(--star); background:rgba(245,200,66,0.07); font-size:17px; }
+  .btn.clear-btn { border-color:var(--red); color:var(--red); background:rgba(224,85,85,0.07); }
+  .btn.confirm-btn { border-color:var(--green); color:var(--green); background:rgba(76,175,122,0.1); font-size:17px; font-weight:900; }
+  .btn.bata-btn { border-color:#a070ff; color:#c4a0ff; background:rgba(160,112,255,0.08); font-size:12px; }
+  .btn.karta-btn { border-color:#5599ff; color:#88bbff; background:rgba(85,153,255,0.08); font-size:14px; font-weight:900; }
+
+  .sys-btns { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; border-top:1px solid var(--border); padding-top:5px; }
+  .sys-btn {
+    padding:5px 2px; border-radius:7px; border:1px solid var(--border); background:transparent;
+    color:var(--muted); font-family:'Tajawal',sans-serif; font-size:11px; font-weight:500; cursor:pointer; transition:all 0.12s;
+  }
+  .sys-btn:active { opacity:0.7; transform:scale(0.95); }
+  .sys-btn.penalty { border-color:rgba(224,85,85,0.4); color:var(--red); }
+  .sys-btn.undo { border-color:rgba(85,153,255,0.4); color:#88bbff; }
+  .sys-btn.new-game { border-color:rgba(201,168,76,0.4); color:var(--accent2); }
+
+  .overlay {
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,0.93);
+    z-index:100; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:20px;
+  }
+  .overlay.show { display:flex; }
+  .win-icon { font-size:56px; margin-bottom:10px; animation:bounce 0.6s ease; }
+  .win-title { font-size:12px; color:var(--muted); letter-spacing:2px; margin-bottom:4px; }
+  .win-team { font-size:30px; font-weight:900; color:var(--accent2); text-shadow:0 0 30px rgba(201,168,76,0.6); margin-bottom:4px; }
+  .win-reason { font-size:12px; color:var(--muted); margin-bottom:22px; }
+  .new-game-btn { background:var(--accent); color:var(--bg); border:none; border-radius:12px; padding:11px 28px; font-family:'Tajawal',sans-serif; font-size:15px; font-weight:900; cursor:pointer; }
+  .empty-table { text-align:center; color:var(--muted); font-size:12px; padding:14px; }
+  @keyframes bounce { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }
+
+  /* CONFIRM MODAL */
+  .modal-bg {
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75);
+    z-index:200; align-items:center; justify-content:center;
+  }
+  .modal-bg.show { display:flex; }
+  .modal-box {
+    background:var(--card); border:1px solid var(--border); border-radius:14px;
+    padding:20px 18px 14px; width:260px; text-align:center;
+    box-shadow:0 8px 32px rgba(0,0,0,0.6);
+  }
+  .modal-msg { font-size:14px; font-weight:600; color:var(--text); margin-bottom:16px; line-height:1.5; }
+  .modal-btns { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .modal-cancel {
+    padding:9px; border-radius:8px; border:1px solid var(--border);
+    background:transparent; color:var(--muted); font-family:'Tajawal',sans-serif;
+    font-size:13px; font-weight:700; cursor:pointer;
+  }
+  .modal-ok {
+    padding:9px; border-radius:8px; border:none;
+    background:var(--accent); color:var(--bg); font-family:'Tajawal',sans-serif;
+    font-size:13px; font-weight:900; cursor:pointer;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>بصـرة</h1>
+  <div class="subtitle">BASRA CALCULATOR</div>
+</div>
+
+<div class="scoreboard">
+  <div class="team-score-card" id="card-v">
+    <div class="team-name">الفريق العمودي</div>
+    <div class="team-total" id="score-v">0</div>
+    <div class="team-stars" id="stars-v"></div>
+  </div>
+  <div class="team-score-card" id="card-h">
+    <div class="team-name">الفريق الأفقي</div>
+    <div class="team-total" id="score-h">0</div>
+    <div class="team-stars" id="stars-h"></div>
+  </div>
+</div>
+
+<div class="table-wrap" id="tableWrap">
+  <table class="game-table">
+    <thead><tr><th>#</th><th>عمودي</th><th>أفقي</th></tr></thead>
+    <tbody id="tableBody">
+      <tr><td colspan="3" class="empty-table">لا توجد جولات بعد</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="input-panel">
+  <div class="team-selector">
+    <button class="team-btn active" id="btnTeamV" onclick="selectTeam('v')">الفريق العمودي</button>
+    <button class="team-btn" id="btnTeamH" onclick="selectTeam('h')">الفريق الأفقي</button>
+  </div>
+
+  <div class="value-display">
+    <span class="lbl">الإدخال</span>
+    <div class="chips-area" id="chipsArea"><span style="color:var(--muted);font-size:11px;">اضغط الأزرار</span></div>
+    <span class="val-sum" id="valSum"></span>
+  </div>
+
+  <div class="btn-grid6">
+    <button class="btn" onclick="addVal(10,'5')">5<span class="sub">+10</span></button>
+    <button class="btn" onclick="addVal(12,'6')">6<span class="sub">+12</span></button>
+    <button class="btn" onclick="addVal(14,'7')">7<span class="sub">+14</span></button>
+    <button class="btn" onclick="addVal(16,'8')">8<span class="sub">+16</span></button>
+    <button class="btn" onclick="addVal(18,'9')">9<span class="sub">+18</span></button>
+    <button class="btn" onclick="addVal(20,'10')">10<span class="sub">+20</span></button>
+  </div>
+
+  <div class="btn-grid5">
+    <button class="btn gold" onclick="addVal(25,'25')">25</button>
+    <button class="btn gold" onclick="addVal(50,'50')">50</button>
+    <button class="btn" onclick="addVal(0,'0')">0</button>
+    <button class="btn bata-btn" onclick="doBata()">باطة</button>
+    <button class="btn karta-btn" id="btnKarta" onclick="doKarta()">ك<span class="sub" id="kartaSub">+20</span></button>
+  </div>
+
+  <div class="btn-grid3">
+    <button class="btn star-btn" onclick="addStar()">⭐</button>
+    <button class="btn clear-btn" onclick="clearPending()">❌ مسح</button>
+    <button class="btn confirm-btn" onclick="confirmEntry()">✔ تأكيد</button>
+  </div>
+
+  <div class="sys-btns">
+    <button class="sys-btn penalty" onclick="doPenalty()">عقوبة −20</button>
+    <button class="sys-btn undo" onclick="doUndo()">↩️ تراجع</button>
+    <button class="sys-btn new-game" onclick="doNewGame()">✨ جديدة</button>
+  </div>
+</div>
+
+<!-- Custom confirm modal -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal-box">
+    <div class="modal-msg" id="modalMsg"></div>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="modalAnswer(false)">إلغاء</button>
+      <button class="modal-ok" onclick="modalAnswer(true)">تأكيد</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="winOverlay">
+  <div class="win-icon">🏆</div>
+  <div class="win-title">الفائز</div>
+  <div class="win-team" id="winTeamName">—</div>
+  <div class="win-reason" id="winReason"></div>
+  <button class="new-game-btn" onclick="doNewGame()">✨ لعبة جديدة</button>
+</div>
+
+<script>
+/* ============================================================
+   STATE
+   rows: array of:
+     { isDivider: true }
+     { v: EntryObj|null, h: EntryObj|null }
+   EntryObj: { isStar, pts, total, breakdown:[{label,count,isKarta}], zeroed }
+   pending: array of { pts, label, isKarta, isStar }
+============================================================ */
+function defaultState() {
+  return {
+    selectedTeam: 'v',
+    kartaValue: 20,
+    pending: [],          // current unsaved input
+    rows: [],             // all recorded rows
+    totals: { v: 0, h: 0 },
+    stars:  { v: 0, h: 0 },
+    consecutiveStars: { v: 0, h: 0 },
+    thirdStarZeroed: { v: false, h: false },
+    winLimit: 250,
+    gameOver: false
+  };
+}
+
+let ST;
+try {
+  const raw = localStorage.getItem('basra3');
+  ST = raw ? JSON.parse(raw) : defaultState();
+  if (!ST.pending) ST.pending = [];
+} catch(e) { ST = defaultState(); }
+
+function save() { localStorage.setItem('basra3', JSON.stringify(ST)); }
+
+/* ---- pending helpers ---- */
+function pendingSum() {
+  if (pendingIsStar()) return null;
+  return ST.pending.reduce((s, p) => s + p.pts, 0);
+}
+function pendingIsStar() {
+  return ST.pending.length === 1 && ST.pending[0].isStar;
+}
+function pendingBreakdown() {
+  const counts = {}, order = [];
+  for (const p of ST.pending) {
+    if (!counts[p.label]) { counts[p.label] = { count:0, isKarta:p.isKarta, isStar:p.isStar }; order.push(p.label); }
+    counts[p.label].count++;
+  }
+  return order.map(l => ({ label: l, count: counts[l].count, isKarta: counts[l].isKarta, isStar: counts[l].isStar }));
+}
+
+/* ============================================================
+   RENDER
+============================================================ */
+function render() {
+  // scores
+  document.getElementById('score-v').textContent = ST.totals.v;
+  document.getElementById('score-h').textContent = ST.totals.h;
+  document.getElementById('stars-v').textContent = '⭐'.repeat(ST.stars.v);
+  document.getElementById('stars-h').textContent = '⭐'.repeat(ST.stars.h);
+
+  // active card
+  document.getElementById('card-v').className = 'team-score-card' + (ST.selectedTeam==='v' ? ' active-team' : '');
+  document.getElementById('card-h').className = 'team-score-card' + (ST.selectedTeam==='h' ? ' active-team' : '');
+
+  // team buttons
+  document.getElementById('btnTeamV').className = 'team-btn' + (ST.selectedTeam==='v' ? ' active' : '');
+  document.getElementById('btnTeamH').className = 'team-btn' + (ST.selectedTeam==='h' ? ' active' : '');
+
+  // karta label
+  document.getElementById('kartaSub').textContent = '+' + ST.kartaValue;
+
+  renderChips();
+  renderTable();
+}
+
+function renderChips() {
+  const area = document.getElementById('chipsArea');
+  const sumEl = document.getElementById('valSum');
+
+  if (!ST.pending.length) {
+    area.innerHTML = '<span style="color:var(--muted);font-size:11px;">اضغط الأزرار</span>';
+    sumEl.textContent = '';
+    return;
+  }
+
+  const bd = pendingBreakdown();
+  let html = '';
+  for (const item of bd) {
+    const cls = item.isKarta ? 'chip k-chip' : item.isStar ? 'chip s-chip' : 'chip';
+    const lbl = item.isStar ? '⭐' : item.label;
+    const supHtml = item.count > 1 ? `<sup>${item.count}</sup>` : '';
+    html += `<span class="${cls}">${lbl}${supHtml}</span>`;
+  }
+  area.innerHTML = html;
+
+  const s = pendingSum();
+  sumEl.textContent = s !== null ? (s > 0 ? '+'+s : ''+s) : '';
+}
+
+function renderTable() {
+  const tbody = document.getElementById('tableBody');
+  if (!ST.rows.length) {
+    tbody.innerHTML = '<tr><td colspan="3" class="empty-table">لا توجد جولات بعد</td></tr>';
+    return;
+  }
+  let html = '';
+  let rn = 0;
+  for (const row of ST.rows) {
+    if (row.isDivider) {
+      html += `<tr class="divider-tr"><td></td><td class="div-span" colspan="2"></td></tr>`;
+    } else {
+      rn++;
+      html += `<tr><td>${rn}</td><td>${cellHTML(row.v)}</td><td>${cellHTML(row.h)}</td></tr>`;
+    }
+  }
+  tbody.innerHTML = html;
+  const wrap = document.getElementById('tableWrap');
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+function cellHTML(entry) {
+  if (!entry) return '';
+  if (entry.isStar) {
+    const z = entry.zeroed ? '<div class="cell-zeroed">صُفِّر</div>' : '';
+    return `<div class="cell-inner"><span class="cell-star-disp">⭐</span>${z}</div>`;
+  }
+  // build detail from breakdown
+  const bd = entry.breakdown || [];
+  let parts = [];
+  for (const item of bd) {
+    let lbl = item.label;
+    if (item.count > 1) {
+      lbl = `<span class="csup">${lbl}<sup>${item.count}</sup></span>`;
+    }
+    parts.push(lbl);
+  }
+  const detail = parts.join(' ');
+  const z = entry.zeroed ? '<div class="cell-zeroed">صُفِّر</div>' : '';
+  return `<div class="cell-inner"><span class="cell-total">${entry.total}</span><span class="cell-detail">${detail}</span>${z}</div>`;
+}
+
+/* ============================================================
+   INPUT ACTIONS
+============================================================ */
+function addVal(pts, label) {
+  if (pendingIsStar()) ST.pending = [];  // star clears
+  ST.pending.push({ pts, label, isKarta: false, isStar: false });
+  render();
+}
+
+function addStar() {
+  ST.pending = [{ pts: 0, label: '⭐', isKarta: false, isStar: true }];
+  render();
+}
+
+function clearPending() {
+  ST.pending = [];
+  render();
+}
+
+function doKarta() {
+  if (pendingIsStar()) ST.pending = [];
+  ST.pending.push({ pts: ST.kartaValue, label: 'ك', isKarta: true, isStar: false });
+  render();
+}
+
+function doBata() {
+  ST.kartaValue += 20;
+  ST.rows.push({ isDivider: true });
+  save();
+  render();
+}
+
+function selectTeam(t) {
+  ST.selectedTeam = t;
+  render();
+}
+
+/* ============================================================
+   CONFIRM ENTRY
+============================================================ */
+function confirmEntry() {
+  if (ST.gameOver) return;
+  if (!ST.pending.length) return;
+
+  const team  = ST.selectedTeam;
+  const other = team === 'v' ? 'h' : 'v';
+  const isStar   = pendingIsStar();
+  const pts      = isStar ? 0 : pendingSum();
+  const bd       = pendingBreakdown();
+  const kartaUsed = ST.pending.some(p => p.isKarta);
+
+  // find or create target row
+  let targetRow = null;
+  for (let i = ST.rows.length - 1; i >= 0; i--) {
+    const r = ST.rows[i];
+    if (r.isDivider) break;  // stop at divider
+    if ((r[team] === null || r[team] === undefined) &&
+        (r[other] !== null && r[other] !== undefined)) {
+      targetRow = r;
+    }
+    break;
+  }
+  if (!targetRow) {
+    targetRow = { v: null, h: null };
+    ST.rows.push(targetRow);
+  }
+
+  let entry;
+  let zeroed = false;
+
+  if (isStar) {
+    ST.stars[team]++;
+    ST.consecutiveStars[team]++;
+
+    if (ST.stars[team] === 3 && !ST.thirdStarZeroed[team]) {
+      ST.totals[team] = 0;
+      ST.thirdStarZeroed[team] = true;
+      zeroed = true;
+    }
+
+    entry = { isStar: true, pts: 0, total: ST.totals[team], breakdown: bd, zeroed };
+    targetRow[team] = entry;
+
+    if (ST.stars[team] >= 4) {
+      ST.pending = [];
+      doAutoSwitch(other);
+      endGame(other, 'حصل الفريق على 4 نجوم ⭐⭐⭐⭐');
+      return;
+    }
+    if (ST.consecutiveStars[team] >= 3) {
+      ST.pending = [];
+      doAutoSwitch(other);
+      endGame(other, '3 نجوم متتالية ⭐⭐⭐');
+      return;
+    }
+  } else {
+    ST.totals[team] += pts;
+    if (pts > 0) ST.consecutiveStars[team] = 0;
+    entry = { isStar: false, pts, total: ST.totals[team], breakdown: bd, zeroed: false };
+    targetRow[team] = entry;
+  }
+
+  if (kartaUsed) ST.kartaValue = 20;
+
+  ST.pending = [];
+
+  // Only check win after BOTH teams have entered their score for this round
+  const rowComplete = targetRow.v !== null && targetRow.v !== undefined &&
+                      targetRow.h !== null && targetRow.h !== undefined;
+  if (!ST.gameOver && rowComplete) checkWin();
+
+  doAutoSwitch(other);
+}
+
+function doAutoSwitch(other) {
+  ST.selectedTeam = other;
+  save();
+  render();
+}
+
+/* ============================================================
+   WIN CHECK
+   - Both reach 250 in same round → raise limit to 300, keep playing
+   - One reaches 250 alone → wins immediately
+   - At 300 limit: both reach 300 same round → higher score wins
+   - At 300 limit: one reaches 300 → wins immediately
+   - Special: if a team gets zeroed (3rd star) while above 250 → they
+     drop below limit, the other team wins if they are still above 250
+============================================================ */
+function checkWin() {
+  const v = ST.totals.v, h = ST.totals.h, lim = ST.winLimit;
+
+  const vOver = v >= lim;
+  const hOver = h >= lim;
+
+  if (vOver && hOver) {
+    if (lim === 250) {
+      // Both crossed 250 in same round → raise to 300
+      ST.winLimit = 300;
+      return;
+    }
+    // Both at 300 → higher wins
+    if (v > h) endGame('v', 'تجاوز 300 نقطة بأعلى رصيد');
+    else if (h > v) endGame('h', 'تجاوز 300 نقطة بأعلى رصيد');
+    // equal → keep playing (edge case)
+  } else if (vOver) {
+    endGame('v', 'تجاوز ' + lim + ' نقطة');
+  } else if (hOver) {
+    endGame('h', 'تجاوز ' + lim + ' نقطة');
+  } else if (lim === 300) {
+    // We're in overtime (300 mode). Check if one team got zeroed below 250
+    // meaning they were above 250, got 3rd star, now back to 0 → other wins
+    if (v < 250 && h >= 250) endGame('h', 'الفريق المنافس تصفّر فوق 250');
+    if (h < 250 && v >= 250) endGame('v', 'الفريق المنافس تصفّر فوق 250');
+  }
+}
+
+function endGame(winner, reason) {
+  ST.gameOver = true;
+  const name = winner === 'v' ? 'الفريق العمودي' : 'الفريق الأفقي';
+  document.getElementById('winTeamName').textContent = name;
+  document.getElementById('winReason').textContent = reason;
+  document.getElementById('winOverlay').classList.add('show');
+  save();
+}
+
+/* ============================================================
+   CUSTOM MODAL (replaces confirm())
+============================================================ */
+let _modalCb = null;
+function showModal(msg, cb) {
+  document.getElementById('modalMsg').textContent = msg;
+  document.getElementById('modalBg').classList.add('show');
+  _modalCb = cb;
+}
+function modalAnswer(yes) {
+  document.getElementById('modalBg').classList.remove('show');
+  if (_modalCb) { const cb = _modalCb; _modalCb = null; cb(yes); }
+}
+
+/* ============================================================
+   SYSTEM BUTTONS
+============================================================ */
+function doPenalty() {
+  if (ST.gameOver) return;
+  const team = ST.selectedTeam;
+  const name = team === 'v' ? 'الفريق العمودي' : 'الفريق الأفقي';
+  showModal('خصم 20 نقطة من ' + name + '؟', (yes) => {
+    if (!yes) return;
+    const deduct = Math.min(20, ST.totals[team]);
+    ST.totals[team] -= deduct;
+    for (let i = ST.rows.length - 1; i >= 0; i--) {
+      const r = ST.rows[i];
+      if (r.isDivider) continue;
+      if (r[team] && !r[team].isStar) { r[team].total = ST.totals[team]; break; }
+    }
+    save(); render();
+  });
+}
+
+function doUndo() {
+  showModal('حذف آخر إدخال مسجل؟', (yes) => {
+    if (!yes) return;
+    for (let i = ST.rows.length - 1; i >= 0; i--) {
+      const r = ST.rows[i];
+      if (r.isDivider) continue;
+      const hasV = r.v !== null && r.v !== undefined;
+      const hasH = r.h !== null && r.h !== undefined;
+      if (hasH) {
+        r.h = null;
+        if (!hasV) ST.rows.splice(i, 1);
+      } else if (hasV) {
+        r.v = null;
+        ST.rows.splice(i, 1);
+      }
+      break;
+    }
+    recalcAll();
+    ST.gameOver = false;
+    ST.pending = [];
+    document.getElementById('winOverlay').classList.remove('show');
+    save(); render();
+  });
+}
+
+/* full recalculation from rows */
+function recalcAll() {
+  ST.totals = { v:0, h:0 };
+  ST.stars  = { v:0, h:0 };
+  ST.consecutiveStars = { v:0, h:0 };
+  ST.thirdStarZeroed  = { v:false, h:false };
+  ST.winLimit = 250;
+
+  for (const row of ST.rows) {
+    if (row.isDivider) continue;
+    for (const t of ['v','h']) {
+      const e = row[t];
+      if (!e) continue;
+      if (e.isStar) {
+        ST.stars[t]++;
+        ST.consecutiveStars[t]++;
+        if (ST.stars[t] === 3 && !ST.thirdStarZeroed[t]) {
+          ST.totals[t] = 0;
+          ST.thirdStarZeroed[t] = true;
+          e.zeroed = true;
+        } else {
+          e.zeroed = false;
+        }
+        e.total = ST.totals[t];
+      } else {
+        ST.totals[t] += e.pts;
+        if (e.pts > 0) ST.consecutiveStars[t] = 0;
+        e.total = ST.totals[t];
+        e.zeroed = false;
+      }
+    }
+    // track win limit escalation
+    if (ST.totals.v >= 250 && ST.totals.h >= 250 && ST.winLimit === 250) ST.winLimit = 300;
+  }
+}
+
+function doNewGame() {
+  showModal('بدء لعبة جديدة؟ سيتم مسح كل البيانات.', (yes) => {
+    if (!yes) return;
+    localStorage.removeItem('basra3');
+    ST = defaultState();
+    document.getElementById('winOverlay').classList.remove('show');
+    save(); render();
+  });
+}
+
+/* ============================================================
+   INIT
+============================================================ */
+render();
+</script>
+</body>
+</html>
